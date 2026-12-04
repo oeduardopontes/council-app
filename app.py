@@ -13,10 +13,12 @@ import json
 from functools import wraps
 from queue import Queue
 from threading import Thread
+from hmac import compare_digest
 import i18n
 
 app = Flask(__name__)
 app.secret_key = secrets.token_hex(16)
+app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
 
 # Add i18n to Jinja2 context
 @app.context_processor
@@ -26,6 +28,29 @@ def inject_i18n():
         'locale': i18n.get_locale(),
         'get_translations': i18n.get_all_translations
     }
+
+@app.before_request
+def require_operator():
+    if request.endpoint == 'static':
+        return None
+    if request.method not in ('GET', 'HEAD', 'OPTIONS'):
+        origin = request.headers.get('Origin')
+        if origin and origin != request.host_url.rstrip('/'):
+            return jsonify({'error': 'Request origin is not permitted.'}), 403
+    password = os.environ.get('COUNCIL_WEB_PASSWORD', '')
+    if len(password) < 24:
+        return jsonify({'error': 'The operator password is not configured.'}), 503
+    auth = request.authorization
+    if (auth is not None and auth.type == 'basic' and auth.username == 'operator'
+            and compare_digest((auth.password or '').encode('utf-8'), password.encode('utf-8'))):
+        if request.method == 'POST':
+            request.get_data(cache=True)
+        return None
+    return Response(
+        'Authentication required.', 401,
+        {'WWW-Authenticate': 'Basic realm="Council", charset="UTF-8"', 'Cache-Control': 'no-store'},
+    )
+
 
 # Set locale before each request
 @app.before_request
@@ -47,7 +72,7 @@ RATE_LIMIT_SECONDS = 30  # Minimum 30 seconds between requests
 def rate_limit(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
-        client_ip = request.remote_addr
+        client_ip = (request.endpoint, request.remote_addr)
         current_time = time.time()
 
         if client_ip in last_request_time:
@@ -151,7 +176,7 @@ def deliberate():
         session_id = data.get('session_id', secrets.token_hex(8))
 
         # Get the user's language preference from cookie
-        language = request.cookies.get('locale', 'en')
+        language = i18n.get_locale()
 
         if not question:
             return jsonify({'error': 'Pergunta é obrigatória'}), 400
@@ -300,4 +325,4 @@ if __name__ == '__main__':
     print("⌨️  Press Ctrl+C to stop the server\n")
     print("="*80 + "\n")
 
-    app.run(debug=True, host='0.0.0.0', port=8080)
+    app.run(host='127.0.0.1', port=8080)

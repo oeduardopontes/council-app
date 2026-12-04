@@ -15,4 +15,4 @@ set +a
 source venv/bin/activate
 
 # Start gunicorn
-exec gunicorn -w 4 -b 0.0.0.0:8080 --access-logfile /Users/dwardo/council-app/access.log --error-logfile /Users/dwardo/council-app/error.log app:app
+exec gunicorn -w 4 -b 127.0.0.1:8080 --access-logfile /Users/dwardo/council-app/access.log --error-logfile /Users/dwardo/council-app/error.log app:app

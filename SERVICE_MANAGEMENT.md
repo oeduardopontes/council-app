@@ -1,10 +1,12 @@
 # Gerenciamento do Serviço do App do Conselho
 
+The web service listens on loopback and prompts for username `operator` and the unique password configured as `COUNCIL_WEB_PASSWORD` in the service environment. To connect from another machine, use an SSH tunnel to the service port. Keep the password out of Git.
+
 ## Informações do Serviço
 
 O aplicativo web AI Council está implantado no seu Mac Mini (edumini.local) e funciona como um serviço LaunchAgent que inicia automaticamente na inicialização e continua funcionando 24/7.
 
-**URL de Acesso:** `http://edumini.local:8080`
+**URL de Acesso:** `http://localhost:8080`
 
 ---
 
@@ -130,10 +132,10 @@ ssh dwardo@edumini.local "launchctl unload ~/Library/LaunchAgents/com.council.ap
 
 ## Pontos de Acesso
 
-- **Da rede local:** `http://edumini.local:8080`
+- **Por túnel SSH:** `http://localhost:8080`
 - **Do próprio Mac Mini:** `http://localhost:8080`
-- **API de Verificação de Saúde:** `http://edumini.local:8080/api/health`
-- **API de Agentes:** `http://edumini.local:8080/api/agents`
+- **API de Verificação de Saúde:** `http://localhost:8080/api/health`
+- **API de Agentes:** `http://localhost:8080/api/agents`
 
 ---
 

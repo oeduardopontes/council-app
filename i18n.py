@@ -3,24 +3,26 @@ Simple i18n module for loading and accessing translations
 """
 import json
 import os
+from contextvars import ContextVar
 from typing import Dict, Any
 
 # Cache for loaded translations
 _translations: Dict[str, Dict[str, Any]] = {}
-_current_locale = 'en'
+_current_locale = ContextVar('locale', default='en')
+_locale_files = {'en': 'en.json', 'pt': 'pt.json'}
+
+
+def normalize_locale(locale: str) -> str:
+    return locale if isinstance(locale, str) and locale in _locale_files else 'en'
 
 def load_translations(locale: str) -> Dict[str, Any]:
     """Load translations for a given locale"""
+    locale = normalize_locale(locale)
     if locale in _translations:
         return _translations[locale]
 
     translations_dir = os.path.join(os.path.dirname(__file__), 'translations')
-    file_path = os.path.join(translations_dir, f'{locale}.json')
-
-    if not os.path.exists(file_path):
-        # Fallback to English if locale not found
-        locale = 'en'
-        file_path = os.path.join(translations_dir, f'{locale}.json')
+    file_path = os.path.join(translations_dir, _locale_files[locale])
 
     with open(file_path, 'r', encoding='utf-8') as f:
         _translations[locale] = json.load(f)
@@ -29,14 +31,11 @@ def load_translations(locale: str) -> Dict[str, Any]:
 
 def set_locale(locale: str):
     """Set the current locale"""
-    global _current_locale
-    _current_locale = locale
-    # Preload translations
-    load_translations(locale)
+    _current_locale.set(normalize_locale(locale))
 
 def get_locale() -> str:
     """Get the current locale"""
-    return _current_locale
+    return _current_locale.get()
 
 def get_nested_value(data: Dict[str, Any], key: str) -> Any:
     """Get nested dictionary value using dot notation"""
@@ -62,12 +61,12 @@ def t(key: str, **kwargs) -> str:
     Returns:
         Translated string
     """
-    translations = load_translations(_current_locale)
+    translations = load_translations(get_locale())
     value = get_nested_value(translations, key)
 
     if value is None:
         # Fallback to English if translation not found
-        if _current_locale != 'en':
+        if get_locale() != 'en':
             en_translations = load_translations('en')
             value = get_nested_value(en_translations, key)
 
@@ -87,5 +86,5 @@ def t(key: str, **kwargs) -> str:
 def get_all_translations(locale: str = None) -> Dict[str, Any]:
     """Get all translations for a locale (for passing to JavaScript)"""
     if locale is None:
-        locale = _current_locale
+        locale = get_locale()
     return load_translations(locale)
